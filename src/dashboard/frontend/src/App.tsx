@@ -1,0 +1,147 @@
+import { useEffect, useState } from "react";
+import DeviceGrid from "./components/DeviceGrid";
+import SimulatorPanel from "./components/SimulatorPanel";
+import AlertsTable from "./components/AlertsTable";
+import TerminalLog from "./components/TerminalLog";
+import ShapPanel from "./components/ShapPanel";
+import HealthBar from "./components/HealthBar";
+import DeviceDrawer from "./components/DeviceDrawer";
+import ScriptsPanel from "./components/ScriptsPanel";
+import GrafanaEmbed from "./components/GrafanaEmbed";
+import socket from "./socket";
+
+type Tab = "overview" | "monitoring" | "scripts";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "overview",   label: "Overview" },
+  { id: "monitoring", label: "Monitoring" },
+  { id: "scripts",    label: "Scripts" },
+];
+
+export default function App() {
+  const [activeTab, setActiveTab]         = useState<Tab>("overview");
+  const [detectorRunning, setDetectorRunning] = useState(false);
+  const [connected, setConnected]         = useState(false);
+  const [selectedDevice, setSelectedDevice] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/detect/status")
+      .then((r) => r.json())
+      .then((d) => setDetectorRunning(d.running))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    socket.on("connect",    () => setConnected(true));
+    socket.on("disconnect", () => setConnected(false));
+    setConnected(socket.connected);
+    return () => {
+      socket.off("connect");
+      socket.off("disconnect");
+    };
+  }, []);
+
+  const startDetector = async () => {
+    const res = await fetch("/api/detect/start", { method: "POST" });
+    if (res.ok) setDetectorRunning(true);
+  };
+
+  const stopDetector = async () => {
+    await fetch("/api/detect/stop", { method: "POST" });
+    setDetectorRunning(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-200">
+      {/* Header */}
+      <header className="border-b border-slate-800 px-6 py-0">
+        <div className="flex items-center gap-4 max-w-[1600px] mx-auto">
+          {/* Title */}
+          <div className="py-3 mr-2">
+            <h1 className="text-lg font-bold text-white tracking-tight leading-tight">
+              IIoT Digital Twin IDS
+            </h1>
+            <p className="text-xs text-slate-500">
+              CIC IIoT 2025 DataSense · LSTM AE + XGBoost · Eclipse Ditto
+            </p>
+          </div>
+
+          {/* Tab navigation */}
+          <nav className="flex items-end gap-0 h-full self-stretch">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === tab.id
+                    ? "border-orange-500 text-orange-400"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Right: health + socket status */}
+          <div className="ml-auto flex items-center gap-6">
+            <HealthBar />
+            <div className="flex items-center gap-2 text-xs border-l border-slate-700 pl-6">
+              <div className={`w-2 h-2 rounded-full ${connected ? "bg-emerald-400" : "bg-red-500"}`} />
+              <span className="text-slate-400">{connected ? "Live" : "Disconnected"}</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="p-4 max-w-[1600px] mx-auto">
+
+        {/* ── Overview ─────────────────────────────────────────────────────── */}
+        {activeTab === "overview" && (
+          <div className="space-y-4">
+            <DeviceGrid onDeviceClick={setSelectedDevice} />
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <SimulatorPanel
+                detectorRunning={detectorRunning}
+                onDetectorStart={startDetector}
+                onDetectorStop={stopDetector}
+              />
+              <div className="lg:col-span-2">
+                <AlertsTable />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <TerminalLog title="Detector log" eventName="det_log" />
+              <TerminalLog title="Simulator log" eventName="sim_log" />
+              <ShapPanel />
+            </div>
+          </div>
+        )}
+
+        {/* ── Monitoring ───────────────────────────────────────────────────── */}
+        {activeTab === "monitoring" && <GrafanaEmbed />}
+
+        {/* ── Scripts ──────────────────────────────────────────────────────── */}
+        {activeTab === "scripts" && (
+          <div className="space-y-2 pt-2">
+            <div className="mb-4">
+              <h2 className="text-base font-semibold text-slate-100">Script Runner</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Run project scripts and stream their output here. No terminal required.
+              </p>
+            </div>
+            <ScriptsPanel />
+          </div>
+        )}
+      </main>
+
+      {/* Device detail drawer (available on all tabs) */}
+      <DeviceDrawer
+        deviceId={selectedDevice}
+        onClose={() => setSelectedDevice(null)}
+      />
+    </div>
+  );
+}

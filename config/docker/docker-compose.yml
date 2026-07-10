@@ -1,0 +1,241 @@
+# Eclipse Ditto 3.5.3 + Mosquitto + InfluxDB + Grafana
+# Run from this directory: docker compose up -d
+
+# Shared cluster seed-node list (same for all services)
+x-seed-nodes: &seed-nodes >-
+  -Dpekko.cluster.seed-nodes.0=pekko://ditto-cluster@policies:2551
+  -Dpekko.cluster.seed-nodes.1=pekko://ditto-cluster@things:2551
+
+services:
+
+  # ── MongoDB (required by Ditto for event sourcing) ─────────────────────────
+
+  mongodb:
+    image: mongo:6.0
+    restart: unless-stopped
+    networks: [dt-net]
+    volumes:
+      - mongodb-data:/data/db
+    mem_limit: 512m
+
+  # ── Eclipse Ditto microservices ────────────────────────────────────────────
+  # Each service declares its own canonical.hostname so Pekko announces
+  # the Docker service name (not the ephemeral container IP) to the cluster.
+
+  policies:
+    image: eclipse/ditto-policies:3.5.3
+    restart: unless-stopped
+    networks: [dt-net]
+    mem_limit: 512m
+    depends_on: [mongodb]
+    environment:
+      MONGO_DB_URI: mongodb://mongodb:27017/ditto
+      TZ: Europe/Paris
+      JAVA_TOOL_OPTIONS: >-
+        -XX:+UseContainerSupport -XX:MaxRAMPercentage=75
+        -Dpekko.remote.artery.canonical.hostname=policies
+        -Dpekko.remote.artery.canonical.port=2551
+        -Dpekko.cluster.seed-nodes.0=pekko://ditto-cluster@policies:2551
+        -Dpekko.cluster.seed-nodes.1=pekko://ditto-cluster@things:2551
+        -Dpekko.management.http.hostname=0.0.0.0
+        -Dpekko.management.http.port=8558
+
+  things:
+    image: eclipse/ditto-things:3.5.3
+    restart: unless-stopped
+    networks: [dt-net]
+    mem_limit: 1g
+    depends_on: [policies]
+    environment:
+      MONGO_DB_URI: mongodb://mongodb:27017/ditto
+      TZ: Europe/Paris
+      JAVA_TOOL_OPTIONS: >-
+        -XX:+UseContainerSupport -XX:MaxRAMPercentage=75
+        -Dpekko.remote.artery.canonical.hostname=things
+        -Dpekko.remote.artery.canonical.port=2551
+        -Dpekko.cluster.seed-nodes.0=pekko://ditto-cluster@policies:2551
+        -Dpekko.cluster.seed-nodes.1=pekko://ditto-cluster@things:2551
+        -Dpekko.management.http.hostname=0.0.0.0
+        -Dpekko.management.http.port=8558
+
+  things-search:
+    image: eclipse/ditto-things-search:3.5.3
+    restart: unless-stopped
+    networks: [dt-net]
+    mem_limit: 512m
+    depends_on: [things]
+    environment:
+      MONGO_DB_URI: mongodb://mongodb:27017/ditto
+      TZ: Europe/Paris
+      JAVA_TOOL_OPTIONS: >-
+        -XX:+UseContainerSupport -XX:MaxRAMPercentage=75
+        -Dpekko.remote.artery.canonical.hostname=things-search
+        -Dpekko.remote.artery.canonical.port=2551
+        -Dpekko.cluster.seed-nodes.0=pekko://ditto-cluster@policies:2551
+        -Dpekko.cluster.seed-nodes.1=pekko://ditto-cluster@things:2551
+        -Dpekko.management.http.hostname=0.0.0.0
+        -Dpekko.management.http.port=8558
+
+  connectivity:
+    image: eclipse/ditto-connectivity:3.5.3
+    restart: unless-stopped
+    networks: [dt-net]
+    mem_limit: 512m
+    depends_on: [things, policies, mosquitto]
+    environment:
+      MONGO_DB_URI: mongodb://mongodb:27017/ditto
+      TZ: Europe/Paris
+      JAVA_TOOL_OPTIONS: >-
+        -XX:+UseContainerSupport -XX:MaxRAMPercentage=75
+        -Dpekko.remote.artery.canonical.hostname=connectivity
+        -Dpekko.remote.artery.canonical.port=2551
+        -Dpekko.cluster.seed-nodes.0=pekko://ditto-cluster@policies:2551
+        -Dpekko.cluster.seed-nodes.1=pekko://ditto-cluster@things:2551
+        -Dpekko.management.http.hostname=0.0.0.0
+        -Dpekko.management.http.port=8558
+
+  gateway:
+    image: eclipse/ditto-gateway:3.5.3
+    restart: unless-stopped
+    networks: [dt-net]
+    mem_limit: 512m
+    depends_on: [things, policies, things-search, connectivity]
+    environment:
+      TZ: Europe/Paris
+      DEVOPS_SECURED: "false"
+      ENABLE_PRE_AUTHENTICATION: "true"
+      JAVA_TOOL_OPTIONS: >-
+        -XX:+UseContainerSupport -XX:MaxRAMPercentage=75
+        -Dpekko.remote.artery.canonical.hostname=gateway
+        -Dpekko.remote.artery.canonical.port=2551
+        -Dpekko.cluster.seed-nodes.0=pekko://ditto-cluster@policies:2551
+        -Dpekko.cluster.seed-nodes.1=pekko://ditto-cluster@things:2551
+        -Dpekko.management.http.hostname=0.0.0.0
+        -Dpekko.management.http.port=8558
+
+  nginx:
+    image: nginx:1.25-alpine
+    restart: unless-stopped
+    networks: [dt-net]
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx.htpasswd:/etc/nginx/nginx.htpasswd:ro
+    depends_on: [gateway]
+
+  # ── MQTT broker ────────────────────────────────────────────────────────────
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.18
+    restart: unless-stopped
+    networks: [dt-net]
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-log:/mosquitto/log
+
+  # ── InfluxDB 2.x ───────────────────────────────────────────────────────────
+
+  influxdb:
+    image: influxdb:2.7
+    restart: unless-stopped
+    networks: [dt-net]
+    ports:
+      - "8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: admin123
+      DOCKER_INFLUXDB_INIT_ORG: dt-security
+      DOCKER_INFLUXDB_INIT_BUCKET: sensors
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: mytoken123
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+      - influxdb-config:/etc/influxdb2
+
+  # ── IIoT IDS Dashboard (Flask + React + detector subprocess) ──────────────
+
+  dashboard:
+    build:
+      context: ../..          # project root (two levels up from config/docker/)
+      dockerfile: Dockerfile
+    image: dt-security-dashboard
+    restart: unless-stopped
+    networks: [dt-net]
+    ports:
+      - "5050:5050"
+    volumes:
+      # Mount model artifacts and feature audit as read-only.
+      # These live on the host and are NOT baked into the image so you can
+      # update models without rebuilding the Docker image.
+      - ../../models:/app/models:ro
+      - ../../data:/app/data:ro
+      # Mount source so code changes take effect without rebuilding.
+      - ../../src:/app/src:rw
+    environment:
+      # Override localhost URLs from .env with Docker service names
+      MQTT_BROKER:      mosquitto
+      MQTT_PORT:        "1883"
+      INFLUX_URL:       http://influxdb:8086
+      INFLUX_TOKEN:     mytoken123
+      INFLUX_ORG:       dt-security
+      INFLUX_BUCKET:    sensors
+      DITTO_URL:        http://nginx:80
+      DITTO_USER:       ditto
+      DITTO_PASSWORD:   ditto
+      DITTO_NAMESPACE:  factory
+      FLASK_PORT:       "5050"
+      FLASK_DEBUG:      "true"
+      LOG_LEVEL:        INFO
+    depends_on:
+      - influxdb
+      - mosquitto
+      - nginx
+
+  # ── Eclipse Ditto Explorer UI ──────────────────────────────────────────────
+
+  ditto-ui:
+    image: eclipse/ditto-ui:3.5.3
+    restart: unless-stopped
+    networks: [dt-net]
+    ports:
+      - "8090:8080"
+    depends_on: [nginx]
+
+  # ── Grafana ────────────────────────────────────────────────────────────────
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    restart: unless-stopped
+    networks: [dt-net]
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/iiot-ids.json
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_COOKIE_SAMESITE: disabled
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [influxdb]
+
+networks:
+  dt-net:
+    driver: bridge
+
+volumes:
+  mongodb-data:
+  mosquitto-data:
+  mosquitto-log:
+  influxdb-data:
+  influxdb-config:
+  grafana-data:

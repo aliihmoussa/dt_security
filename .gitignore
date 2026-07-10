@@ -1,0 +1,68 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Git
+*.orig
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg
+build/
+dist/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Data (large / regenerable artifacts)
+data/raw/
+data/processed/
+
+# Trained models
+models/*.pkl
+models/*.h5
+models/*.npy
+
+# Logs
+logs/*.log
+
+# Coverage
+.coverage
+htmlcov/
+coverage.xml
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Results (generated reports/plots)
+results/
+
+# Dashboard frontend
+src/dashboard/frontend/node_modules/
+src/dashboard/frontend/dist/
+
+# PyCharm
+.idea/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Docker
+docker-compose.override.yml
+
+# Claude
+.claude/
+
+# Editor / OS
+.vscode/
+*.swp
