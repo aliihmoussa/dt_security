@@ -38,6 +38,23 @@ def _load_feature_indices(audit: dict, prefixes: tuple) -> list[int]:
     return [i for i, f in enumerate(audit["all_features_ordered"]) if f.startswith(prefixes)]
 
 
+def windows(X: np.ndarray, window_size: int = WINDOW_SIZE) -> np.ndarray:
+    """
+    Sliding windows of `window_size` consecutive rows. windows(X)[j] covers
+    X[j : j+window_size], so it's "final row" (the one detector.py would run
+    XGBoost on) is X[j + window_size - 1] — callers that need to align a
+    per-window MSE with a per-row label/prediction must offset by
+    `window_size - 1`, see src/training/evaluate_decision.py.
+    """
+    n = len(X) - window_size + 1
+    return np.array([X[i:i + window_size] for i in range(n)], dtype="float32")
+
+
+def compute_mse_array(model, W: np.ndarray) -> np.ndarray:
+    rec = model.predict(W, batch_size=512, verbose=0)
+    return np.mean((W - rec) ** 2, axis=(1, 2))
+
+
 def evaluate_lstm() -> None:
     from src.detection.model_loader import load_lstm_ae
 
@@ -50,19 +67,11 @@ def evaluate_lstm() -> None:
     X_benign = X_test[y_mc_test == "benign"]
     X_attack = X_test[y_mc_test != "benign"]
 
-    def windows(X):
-        n = len(X) - WINDOW_SIZE + 1
-        return np.array([X[i:i + WINDOW_SIZE] for i in range(n)], dtype="float32")
-
-    def mse(W):
-        rec = model.predict(W, batch_size=512, verbose=0)
-        return np.mean((W - rec) ** 2, axis=(1, 2))
-
     W_benign = windows(X_benign)
     W_attack = windows(X_attack)
 
-    mse_benign = mse(W_benign)
-    mse_attack = mse(W_attack)
+    mse_benign = compute_mse_array(model, W_benign)
+    mse_attack = compute_mse_array(model, W_attack)
 
     fpr = float((mse_benign > threshold).mean())
     tpr = float((mse_attack > threshold).mean())
@@ -137,23 +146,15 @@ def sweep_thresholds(thresholds: list[float] | None = None) -> None:
     X_test    = np.load(DATA_PROCESSED / "X_test.npy")
     y_mc_test = np.load(DATA_PROCESSED / "y_mc_test.npy", allow_pickle=True)
     model     = load_lstm_ae(str(LSTM_MODEL_PATH))
-    current   = float(np.load(THRESHOLD_PATH))
+    current   = round(float(np.load(THRESHOLD_PATH)), 4)
 
     X_benign = X_test[y_mc_test == "benign"]
     X_attack = X_test[y_mc_test != "benign"]
 
-    def windows(X: np.ndarray) -> np.ndarray:
-        n = len(X) - WINDOW_SIZE + 1
-        return np.array([X[i:i + WINDOW_SIZE] for i in range(n)], dtype="float32")
-
-    def mse_arr(W: np.ndarray) -> np.ndarray:
-        rec = model.predict(W, batch_size=512, verbose=0)
-        return np.mean((W - rec) ** 2, axis=(1, 2))
-
     logger.info(f"  Computing MSE for {len(X_benign)} benign rows …")
-    mse_benign = mse_arr(windows(X_benign))
+    mse_benign = compute_mse_array(model, windows(X_benign))
     logger.info(f"  Computing MSE for {len(X_attack)} attack rows …")
-    mse_attack = mse_arr(windows(X_attack))
+    mse_attack = compute_mse_array(model, windows(X_attack))
 
     n_benign = len(mse_benign)
     n_attack = len(mse_attack)

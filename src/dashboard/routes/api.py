@@ -65,8 +65,12 @@ def create_api_blueprint(
 
     @api_bp.get("/shap")
     def get_shap():
+        device_id = request.args.get("device_id")
+        at        = request.args.get("at")
         try:
-            return jsonify(shap_svc.get_latest())
+            return jsonify(shap_svc.get_latest(device_id, at))
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
         except Exception as e:
             logger.error(f"GET /shap — {e}")
             return jsonify({"error": "Failed to fetch SHAP data"}), 502

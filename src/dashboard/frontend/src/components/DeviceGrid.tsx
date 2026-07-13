@@ -1,28 +1,15 @@
-import { useEffect, useState } from "react";
-import { Device } from "../types";
+import { useState } from "react";
 import DeviceCard from "./DeviceCard";
+import { useDevices } from "../hooks/useDevices";
 
 interface Props {
   onDeviceClick: (id: string) => void;
 }
 
 export default function DeviceGrid({ onDeviceClick }: Props) {
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const { devices, error, refetch: fetchDevices } = useDevices();
   const [resettingAll, setResettingAll] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
-
-  const fetchDevices = async () => {
-    try {
-      const res = await fetch("/api/devices");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setDevices(data);
-      setError(null);
-    } catch (e) {
-      setError(String(e));
-    }
-  };
 
   const handleReset = async (id: string) => {
     await fetch(`/api/reset/${id}`, { method: "POST" });
@@ -38,12 +25,6 @@ export default function DeviceGrid({ onDeviceClick }: Props) {
     setResettingAll(false);
     setTimeout(() => { fetchDevices(); setResetMsg(null); }, 1000);
   };
-
-  useEffect(() => {
-    fetchDevices();
-    const t = setInterval(fetchDevices, 2000);
-    return () => clearInterval(t);
-  }, []);
 
   const active   = devices.filter((d) => d.status === "active").length;
   const blocked  = devices.filter((d) => d.status === "blocked").length;

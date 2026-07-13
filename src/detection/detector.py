@@ -135,6 +135,8 @@ def _write_alert(
     confidence: float,
     mse: float,
     action: str,
+    tier: str,
+    score: float,
     span: PipelineSpan,
     ts: datetime,
 ) -> None:
@@ -145,8 +147,10 @@ def _write_alert(
             .tag("device_id",   device_id)
             .tag("attack_type", attack_type)
             .tag("action",      action)
-            .field("confidence",  round(confidence, 4))
-            .field("mse",         round(mse, 6))
+            .tag("tier",        tier)
+            .field("confidence",    round(confidence, 4))
+            .field("mse",           round(mse, 6))
+            .field("topsis_score",  round(score, 4))
             .field("total_ms",    d.get("total_ms") or 0.0)
             .field("delta_t2_ms", d.get("delta_t2_ms") or 0.0)
             .field("delta_t3_ms", d.get("delta_t3_ms") or 0.0)
@@ -273,15 +277,18 @@ class Detector:
             f"attack={attack_type}  conf={confidence:.3f}  mse={mse:.4f}"
         )
 
-        # Δt5: graduated response → Ditto
+        # Δt5: graduated response → Ditto (TOPSIS-scored, see src/decision/engine.py)
         criticality = _get_criticality(device_id)
-        action      = self._response.decide(device_id, attack_type, confidence, criticality)
+        result      = self._response.decide(
+            device_id, attack_type, confidence, criticality, mse, self._threshold,
+        )
         span.mark("t5_ditto")
 
         # Δt6: write alert to InfluxDB
         _write_alert(
             self._write_api, device_id, attack_type,
-            confidence, mse, action, span, ts_now,
+            confidence, mse, result.action, result.tier, result.score,
+            span, ts_now,
         )
         span.mark("t6_alert_write")
 

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 620" width="1400" height="827">
+  <defs>
+    <marker id="arrow3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0F8F89"/>
+    </marker>
+    <style>
+      .node-title { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 700; fill: #17212C; }
+      .node-sub   { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; fill: #5C6770; }
+      .chip-title { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #17212C; }
+      .chip-sub   { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 9.5px; fill: #5C6770; }
+      .lbl        { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; fill: #5C6770; }
+      .box-lbl    { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #5C6770; letter-spacing: 0.05em; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1050" height="620" fill="#FFFFFF"/>
+
+  <!-- forward arrows -->
+  <g stroke="#64748B" stroke-width="2.2" fill="none" marker-end="url(#arrow3)">
+    <path d="M 115 250 C 180 150, 240 130, 296 115"/>
+    <path d="M 115 330 C 180 430, 240 450, 296 470"/>
+    <path d="M 500 112 C 540 140, 550 170, 578 208"/>
+    <path d="M 500 472 C 540 440, 550 400, 578 358"/>
+    <path d="M 840 290 L 897 290"/>
+  </g>
+
+  <!-- feedback loop -->
+  <path d="M 975 325 C 975 470, 975 560, 830 560 L 160 560 C 120 560, 115 560, 115 332"
+        stroke="#0F8F89" stroke-width="2.2" fill="none" marker-end="url(#arrowTeal)"/>
+  <text x="525" y="583" text-anchor="middle" class="lbl">Simulator checks Ditto status before every publish — stops sending once a device is Blocked</text>
+
+  <!-- Simulator -->
+  <rect x="30" y="250" width="170" height="80" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="115" y="284" text-anchor="middle" class="node-title">Simulator</text>
+  <text x="115" y="304" text-anchor="middle" class="node-sub">dual-write replay</text>
+
+  <!-- Path A -->
+  <rect x="300" y="80" width="200" height="64" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="400" y="106" text-anchor="middle" class="node-title">MQTT + Ditto</text>
+  <text x="400" y="126" text-anchor="middle" class="node-sub">raw sensor values (Path A)</text>
+
+  <!-- Path B -->
+  <rect x="300" y="440" width="200" height="64" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="400" y="466" text-anchor="middle" class="node-title">InfluxDB</text>
+  <text x="400" y="486" text-anchor="middle" class="node-sub">scaled features (Path B)</text>
+
+  <!-- Detector outer -->
+  <rect x="560" y="190" width="280" height="200" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="700" y="215" text-anchor="middle" class="box-lbl">DETECTOR</text>
+
+  <!-- chips -->
+  <rect x="580" y="278" width="76" height="54" rx="8" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="1.5"/>
+  <text x="618" y="300" text-anchor="middle" class="chip-title">LSTM</text>
+  <text x="618" y="316" text-anchor="middle" class="chip-sub">Gate 1</text>
+
+  <rect x="672" y="278" width="76" height="54" rx="8" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="1.5"/>
+  <text x="710" y="300" text-anchor="middle" class="chip-title">XGBoost</text>
+  <text x="710" y="316" text-anchor="middle" class="chip-sub">Gate 2</text>
+
+  <rect x="764" y="278" width="76" height="54" rx="8" fill="#E3F0EF" stroke="#0F8F89" stroke-width="1.8"/>
+  <text x="802" y="300" text-anchor="middle" class="chip-title">TOPSIS</text>
+  <text x="802" y="316" text-anchor="middle" class="chip-sub">Decision</text>
+
+  <g stroke="#94A3B8" stroke-width="1.6" fill="none" marker-end="url(#arrow3)">
+    <path d="M 656 305 L 670 305"/>
+    <path d="M 748 305 L 762 305"/>
+  </g>
+
+  <!-- Ditto response -->
+  <rect x="900" y="255" width="150" height="70" rx="10" fill="#E3F0EF" stroke="#0F8F89" stroke-width="2.2"/>
+  <text x="975" y="285" text-anchor="middle" class="node-title">Ditto</text>
+  <text x="975" y="305" text-anchor="middle" class="node-sub">response written back</text>
+</svg>

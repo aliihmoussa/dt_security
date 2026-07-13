@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import DeviceGrid from "./components/DeviceGrid";
 import SimulatorPanel from "./components/SimulatorPanel";
 import AlertsTable from "./components/AlertsTable";
@@ -10,11 +10,16 @@ import ScriptsPanel from "./components/ScriptsPanel";
 import GrafanaEmbed from "./components/GrafanaEmbed";
 import socket from "./socket";
 
-type Tab = "overview" | "monitoring" | "scripts";
+// Lazy-loaded so three.js/@react-three/fiber/@react-three/drei (~150-250KB
+// gzipped) only load for users who actually open the 3D View tab.
+const Topology3D = lazy(() => import("./components/Topology3D/Topology3D"));
+
+type Tab = "overview" | "monitoring" | "topology" | "scripts";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview",   label: "Overview" },
   { id: "monitoring", label: "Monitoring" },
+  { id: "topology",   label: "3D View" },
   { id: "scripts",    label: "Scripts" },
 ];
 
@@ -23,6 +28,7 @@ export default function App() {
   const [detectorRunning, setDetectorRunning] = useState(false);
   const [connected, setConnected]         = useState(false);
   const [selectedDevice, setSelectedDevice] = useState<string | null>(null);
+  const [selectedAlert, setSelectedAlert] = useState<{ device_id: string; time: string } | null>(null);
 
   useEffect(() => {
     fetch("/api/detect/status")
@@ -97,31 +103,40 @@ export default function App() {
       <main className="p-4 max-w-[1600px] mx-auto">
 
         {/* ── Overview ─────────────────────────────────────────────────────── */}
-        {activeTab === "overview" && (
-          <div className="space-y-4">
-            <DeviceGrid onDeviceClick={setSelectedDevice} />
+        {/* Always mounted (hidden via CSS, not unmounted) so AlertsTable's,
+            TerminalLog's, and ShapPanel's SocketIO listeners and local state
+            survive switching to another tab and back. Det/sim logs have no
+            REST backing — events received while unmounted are lost forever. */}
+        <div className={`space-y-4 ${activeTab === "overview" ? "" : "hidden"}`}>
+          <DeviceGrid onDeviceClick={setSelectedDevice} />
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <SimulatorPanel
-                detectorRunning={detectorRunning}
-                onDetectorStart={startDetector}
-                onDetectorStop={stopDetector}
-              />
-              <div className="lg:col-span-2">
-                <AlertsTable />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <TerminalLog title="Detector log" eventName="det_log" />
-              <TerminalLog title="Simulator log" eventName="sim_log" />
-              <ShapPanel />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <SimulatorPanel
+              detectorRunning={detectorRunning}
+              onDetectorStart={startDetector}
+              onDetectorStop={stopDetector}
+            />
+            <div className="lg:col-span-2">
+              <AlertsTable selectedAlert={selectedAlert} onSelectAlert={setSelectedAlert} />
             </div>
           </div>
-        )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <TerminalLog title="Detector log" eventName="det_log" />
+            <TerminalLog title="Simulator log" eventName="sim_log" />
+            <ShapPanel pinned={selectedAlert} onUnpin={() => setSelectedAlert(null)} />
+          </div>
+        </div>
 
         {/* ── Monitoring ───────────────────────────────────────────────────── */}
         {activeTab === "monitoring" && <GrafanaEmbed />}
+
+        {/* ── 3D View ──────────────────────────────────────────────────────── */}
+        {activeTab === "topology" && (
+          <Suspense fallback={<p className="text-slate-500 text-sm p-4">Loading 3D view…</p>}>
+            <Topology3D onSelectDevice={setSelectedDevice} />
+          </Suspense>
+        )}
 
         {/* ── Scripts ──────────────────────────────────────────────────────── */}
         {activeTab === "scripts" && (

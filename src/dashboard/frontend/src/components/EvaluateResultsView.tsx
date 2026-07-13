@@ -138,8 +138,8 @@ export default function EvaluateResultsView({ logs, isDone }: { logs: string[]; 
                 <span className={`text-lg font-bold font-mono ${mod.f1_macro >= 0.90 ? "text-emerald-400" : mod.f1_macro >= 0.85 ? "text-amber-400" : "text-red-400"}`}>
                   {mod.f1_macro.toFixed(4)}
                 </span>
-                <span className={`text-[10px] font-semibold ${mod.f1_macro >= 0.90 ? "text-emerald-500" : "text-red-500"}`}>
-                  {mod.f1_macro >= 0.90 ? "✓ PASS" : "✗ FAIL"}
+                <span className={`text-[10px] font-semibold ${mod.f1_macro >= 0.90 ? "text-emerald-500" : mod.f1_macro >= 0.85 ? "text-amber-500" : "text-red-500"}`}>
+                  {mod.f1_macro >= 0.90 ? "✓ PASS" : mod.f1_macro >= 0.85 ? "≈ NEAR TARGET" : "✗ FAIL"}
                 </span>
               </div>
             )}

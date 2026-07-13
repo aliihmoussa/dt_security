@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700" width="1200" height="933">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
+    </marker>
+    <style>
+      .node-title { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #17212C; }
+      .node-sub   { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; fill: #5C6770; }
+      .center-lbl { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 600; fill: #3D4E9E; letter-spacing: 0.06em; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="900" height="700" fill="#FFFFFF"/>
+
+  <!-- connecting arrows (clockwise hexagon) -->
+  <g stroke="#64748B" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+    <path d="M 500 90 L 640 195"/>
+    <path d="M 690 250 L 690 445"/>
+    <path d="M 650 500 L 505 585"/>
+    <path d="M 400 610 L 260 505"/>
+    <path d="M 210 445 L 210 250"/>
+    <path d="M 250 195 L 395 100"/>
+  </g>
+
+  <text x="450" y="350" text-anchor="middle" class="center-lbl">CLOSED LOOP</text>
+
+  <!-- 1. Sensors -->
+  <rect x="350" y="58" width="200" height="64" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="450" y="84" text-anchor="middle" class="node-title">Sensors</text>
+  <text x="450" y="104" text-anchor="middle" class="node-sub">40 devices · DataSense replay</text>
+
+  <!-- 2. Digital Twin -->
+  <rect x="575" y="188" width="200" height="64" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="675" y="214" text-anchor="middle" class="node-title">Digital Twin</text>
+  <text x="675" y="234" text-anchor="middle" class="node-sub">Eclipse Ditto</text>
+
+  <!-- 3. Detection -->
+  <rect x="575" y="448" width="200" height="64" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="675" y="474" text-anchor="middle" class="node-title">Detection</text>
+  <text x="675" y="494" text-anchor="middle" class="node-sub">LSTM Autoencoder → XGBoost</text>
+
+  <!-- 4. Decision (highlighted — Feature 1) -->
+  <rect x="350" y="578" width="200" height="64" rx="10" fill="#E3F0EF" stroke="#0F8F89" stroke-width="2.5"/>
+  <text x="450" y="604" text-anchor="middle" class="node-title">Decision</text>
+  <text x="450" y="624" text-anchor="middle" class="node-sub">TOPSIS — graded response</text>
+
+  <!-- 5. Action -->
+  <rect x="125" y="448" width="200" height="64" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="225" y="474" text-anchor="middle" class="node-title">Action</text>
+  <text x="225" y="494" text-anchor="middle" class="node-sub">Log · Alert · Rate Limit · Block</text>
+
+  <!-- 6. Feedback -->
+  <rect x="125" y="188" width="200" height="64" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="225" y="214" text-anchor="middle" class="node-title">Feedback</text>
+  <text x="225" y="234" text-anchor="middle" class="node-sub">Simulator respects twin status</text>
+</svg>

@@ -37,7 +37,12 @@ SMOTE_TARGETS = {
 WINDOW_SIZE          = 30       # rows fed to LSTM
 CONSECUTIVE_WINDOWS  = 2        # anomalous windows before alert fires
 CONFIDENCE_THRESHOLD = 0.90     # below → human-in-the-loop, no auto action
-SHAP_TIMEOUT_MS      = 100      # async SHAP budget; fallback to gain if exceeded
+SHAP_TIMEOUT_MS      = 300      # async SHAP budget; fallback to gain if exceeded
+                                  # (measured real TreeExplainer cost on this model: ~189ms;
+                                  #  100ms was too tight and caused every alert to silently
+                                  #  fall back to the static gain-based ranking instead of
+                                  #  real per-alert SHAP. Runs in an async background thread,
+                                  #  so this doesn't affect detection/response latency.)
 ALERT_COOLDOWN_SECONDS = 60     # suppress repeat alerts for same device within this window
 
 # LSTM training
@@ -87,7 +92,14 @@ DITTO_PASSWORD  = os.getenv("DITTO_PASSWORD", "ditto")
 DITTO_NAMESPACE = os.getenv("DITTO_NAMESPACE", "factory")
 DITTO_TIMEOUT   = 5     # seconds per REST call
 
-# ── Graduated response matrix ──────────────────────────────────────────────────
+# ── Graduated response matrix (LEGACY — see note) ──────────────────────────────
+# RESPONSE_MATRIX and HUMAN_CONFIRMATION_REQUIRED are retained only for
+# src/detection/response.py:legacy_decide(), used by
+# src/training/evaluate_decision.py to compare the pre-TOPSIS decision logic
+# against the live multi-criteria decision engine (config/decision_config.yaml,
+# src/decision/engine.py). They are no longer read by the live decision path
+# in ResponseEngine.decide() — do not assume they are authoritative.
+#
 # Maps (attack_type, device_criticality) → action string
 # Actions: "rate_limit" | "lock_mqtt" | "blocked" | "quarantine" | "alert_only"
 RESPONSE_MATRIX = {

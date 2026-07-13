@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" width="1200" height="853">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
+    </marker>
+    <style>
+      .node-title { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 19px; font-weight: 700; fill: #17212C; }
+      .node-sub   { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #5C6770; }
+      .lbl        { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #5C6770; letter-spacing: 0.04em; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="900" height="640" fill="#FFFFFF"/>
+
+  <!-- vertical pipeline arrows -->
+  <g stroke="#64748B" stroke-width="2.5" fill="none" marker-end="url(#arrow2)">
+    <path d="M 250 110 L 250 148"/>
+    <path d="M 250 220 L 250 258"/>
+    <path d="M 250 330 L 250 368"/>
+    <path d="M 250 440 L 250 478"/>
+  </g>
+
+  <!-- feedback loop: TOPSIS response written back to Digital Twin -->
+  <path d="M 60 513 C -20 513, -20 185, 60 185" stroke="#0F8F89" stroke-width="2.5" fill="none" marker-end="url(#arrow2)" stroke-dasharray="1 0"/>
+  <text x="18" y="350" class="lbl" transform="rotate(-90 18 350)" text-anchor="middle">RESPONSE WRITTEN BACK</text>
+
+  <!-- cross arrows into dashboard -->
+  <g stroke="#64748B" stroke-width="2" fill="none" marker-end="url(#arrow2)">
+    <path d="M 440 195 C 480 220, 480 260, 520 300"/>
+    <path d="M 440 305 C 480 320, 480 340, 520 355"/>
+  </g>
+  <text x="470" y="245" class="lbl">LIVE STATE</text>
+
+  <!-- 1. Devices -->
+  <rect x="60" y="40" width="380" height="70" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="250" y="70" text-anchor="middle" class="node-title">Physical / Simulated Devices</text>
+  <text x="250" y="92" text-anchor="middle" class="node-sub">40 devices · CIC IIoT 2025 DataSense replay</text>
+
+  <!-- 2. Digital Twin -->
+  <rect x="60" y="150" width="380" height="70" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="250" y="180" text-anchor="middle" class="node-title">Digital Twin</text>
+  <text x="250" y="202" text-anchor="middle" class="node-sub">Eclipse Ditto — status, criticality, alert history</text>
+
+  <!-- 3. InfluxDB -->
+  <rect x="60" y="260" width="380" height="70" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="250" y="290" text-anchor="middle" class="node-title">InfluxDB</text>
+  <text x="250" y="312" text-anchor="middle" class="node-sub">Time-series feature store — 30-row sliding window</text>
+
+  <!-- 4. Detection -->
+  <rect x="60" y="370" width="380" height="70" rx="10" fill="#EAEDF9" stroke="#3D4E9E" stroke-width="2"/>
+  <text x="250" y="400" text-anchor="middle" class="node-title">Detection Engine</text>
+  <text x="250" y="422" text-anchor="middle" class="node-sub">LSTM Autoencoder → XGBoost classifier</text>
+
+  <!-- 5. TOPSIS (highlighted) -->
+  <rect x="60" y="480" width="380" height="70" rx="10" fill="#E3F0EF" stroke="#0F8F89" stroke-width="2.5"/>
+  <text x="250" y="510" text-anchor="middle" class="node-title">TOPSIS Decision Engine</text>
+  <text x="250" y="532" text-anchor="middle" class="node-sub">5-criteria scoring → graded response (Feature 1)</text>
+
+  <!-- Dashboard (parallel consumer, highlighted) -->
+  <rect x="520" y="260" width="320" height="180" rx="10" fill="#E3F0EF" stroke="#0F8F89" stroke-width="2.5"/>
+  <text x="680" y="296" text-anchor="middle" class="node-title">Dashboard &amp; Monitoring</text>
+  <text x="680" y="320" text-anchor="middle" class="node-sub">parallel consumer — not a pipeline stage</text>
+  <line x1="550" y1="336" x2="810" y2="336" stroke="#0F8F89" stroke-width="1" opacity="0.4"/>
+  <text x="680" y="362" text-anchor="middle" class="node-sub">2D device grid</text>
+  <text x="680" y="384" text-anchor="middle" class="node-sub">3D topology view (Feature 2)</text>
+  <text x="680" y="406" text-anchor="middle" class="node-sub">Grafana (7 panels)</text>
+</svg>

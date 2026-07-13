@@ -112,21 +112,26 @@ class LatencyAccumulator:
                 "min":    float(arr.min()),
                 "median": float(np.median(arr)),
                 "p95":    float(np.percentile(arr, 95)),
+                "p99":    float(np.percentile(arr, 99)),
                 "max":    float(arr.max()),
             }
         return stats
 
     def print_report(self) -> None:
         stats = self.report()
-        header = f"{'metric':<18} {'n':>6} {'min':>8} {'median':>8} {'P95':>8} {'max':>8}"
+        header = f"{'metric':<18} {'n':>6} {'min':>8} {'median':>8} {'P95':>8} {'P99':>8} {'max':>8}"
         logger.info(header)
         logger.info("─" * len(header))
         for k, s in stats.items():
             logger.info(
                 f"{k:<18} {s['n']:>6} {s['min']:>8.1f} "
-                f"{s['median']:>8.1f} {s['p95']:>8.1f} {s['max']:>8.1f}"
+                f"{s['median']:>8.1f} {s['p95']:>8.1f} {s['p99']:>8.1f} {s['max']:>8.1f}"
             )
         p95_total = stats.get("total_ms", {}).get("p95")
+        p99_total = stats.get("total_ms", {}).get("p99")
         if p95_total is not None:
             status = "✓ PASS" if p95_total < 1000 else "✗ FAIL"
-            logger.info(f"\nTotal pipeline P95 = {p95_total:.1f}ms  {status} (target <1000ms)")
+            logger.info(
+                f"\nTotal pipeline P95 = {p95_total:.1f}ms  P99 = {p99_total:.1f}ms  "
+                f"{status} (target <1000ms)"
+            )

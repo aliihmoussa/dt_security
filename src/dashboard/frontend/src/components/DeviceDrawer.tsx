@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ShapEntry } from "../types";
+import ShapBars from "./ShapBars";
 
 interface DeviceDetail {
   id: string;
@@ -39,6 +41,7 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
   const [detail, setDetail] = useState<DeviceDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [shap, setShap] = useState<ShapEntry[]>([]);
 
   useEffect(() => {
     if (!deviceId) return;
@@ -50,6 +53,14 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
       .then(setDetail)
       .catch(() => setDetail(null))
       .finally(() => setLoading(false));
+  }, [deviceId]);
+
+  useEffect(() => {
+    if (!deviceId) { setShap([]); return; }
+    fetch(`/api/shap?device_id=${deviceId}`)
+      .then((r) => r.json())
+      .then((data) => setShap(Array.isArray(data) ? data : []))
+      .catch(() => setShap([]));
   }, [deviceId]);
 
   const handleReset = async () => {
@@ -144,6 +155,15 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
                   : null}
               />
               <Row label="Thing ID" value={detail.thing_id} />
+
+              {shap.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-slate-800">
+                  <h3 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-3">
+                    SHAP Attribution · Top 3
+                  </h3>
+                  <ShapBars shap={shap} />
+                </div>
+              )}
             </>
           )}
         </div>
