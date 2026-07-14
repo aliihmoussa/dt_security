@@ -1,0 +1,242 @@
+[
+  {
+    "device_id": "sensor_device_01",
+    "device_name": "wisenet-camera",
+    "device_mac": "00:09:18:6d:73:b9",
+    "category": "camera"
+  },
+  {
+    "device_id": "sensor_device_02",
+    "device_name": "steam-sensor",
+    "device_mac": "08:b6:1f:81:d2:cc",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_03",
+    "device_name": "weather-sensor",
+    "device_mac": "08:b6:1f:82:12:30",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_04",
+    "device_name": "motion-sensor",
+    "device_mac": "08:b6:1f:82:1c:3c",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_05",
+    "device_name": "vibration-sensor",
+    "device_mac": "08:b6:1f:82:27:d0",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_06",
+    "device_name": "rfid-sensor",
+    "device_mac": "08:b6:1f:82:2b:1c",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_07",
+    "device_name": "accelerometer-sensor",
+    "device_mac": "08:b6:1f:82:ee:44",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_08",
+    "device_name": "ultrasonic-sensor",
+    "device_mac": "08:b6:1f:82:ee:c4",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_09",
+    "device_name": "flame-sensor",
+    "device_mac": "08:b6:1f:82:ee:cc",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_10",
+    "device_name": "proximity-collision-sensor",
+    "device_mac": "08:b6:1f:82:ef:30",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_11",
+    "device_name": "gas-sensor",
+    "device_mac": "08:b6:1f:83:25:98",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_12",
+    "device_name": "water-sensor",
+    "device_mac": "08:b6:1f:84:66:78",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_13",
+    "device_name": "blurams-camera",
+    "device_mac": "14:c9:cf:45:3e:ba",
+    "category": "camera"
+  },
+  {
+    "device_id": "sensor_device_14",
+    "device_name": "myq-camera",
+    "device_mac": "20:50:e7:f0:0a:04",
+    "category": "camera"
+  },
+  {
+    "device_id": "sensor_device_15",
+    "device_name": "router",
+    "device_mac": "28:87:ba:bd:c6:6c",
+    "category": "network_infra"
+  },
+  {
+    "device_id": "sensor_device_16",
+    "device_name": "ap",
+    "device_mac": "30:de:4b:e2:13:4e",
+    "category": "network_infra"
+  },
+  {
+    "device_id": "sensor_device_17",
+    "device_name": "dekco-camera",
+    "device_mac": "44:29:1e:5c:de:12",
+    "category": "camera"
+  },
+  {
+    "device_id": "sensor_device_18",
+    "device_name": "plug-cameras-geeni",
+    "device_mac": "50:02:91:10:09:8f",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_19",
+    "device_name": "plug-cameras-yi",
+    "device_mac": "50:02:91:10:ac:d8",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_20",
+    "device_name": "plug-cameras-dekco-blurams",
+    "device_mac": "50:02:91:11:05:8c",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_21",
+    "device_name": "yi-camera",
+    "device_mac": "7c:94:9f:84:71:7e",
+    "category": "camera"
+  },
+  {
+    "device_id": "sensor_device_22",
+    "device_name": "light-sensor",
+    "device_mac": "8c:aa:b5:8a:a9:b4",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_23",
+    "device_name": "plug-all-rpb",
+    "device_mac": "c4:dd:57:0d:f2:76",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_24",
+    "device_name": "plug-all-cameras",
+    "device_mac": "c4:dd:57:15:5c:2c",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_25",
+    "device_name": "plug-motion",
+    "device_mac": "d4:a6:51:1d:74:3a",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_26",
+    "device_name": "plug-rfid",
+    "device_mac": "d4:a6:51:1d:c0:ed",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_27",
+    "device_name": "plug-mqtt",
+    "device_mac": "d4:a6:51:1f:f6:7c",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_28",
+    "device_name": "plug-proximity",
+    "device_mac": "d4:a6:51:20:0e:3f",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_29",
+    "device_name": "plug-flame",
+    "device_mac": "d4:a6:51:20:91:f7",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_30",
+    "device_name": "plug-edge1",
+    "device_mac": "d4:a6:51:22:03:99",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_31",
+    "device_name": "plug-vibration",
+    "device_mac": "d4:a6:51:79:68:75",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_32",
+    "device_name": "plug-all-sensors",
+    "device_mac": "d4:a6:51:82:98:a8",
+    "category": "smart_plug"
+  },
+  {
+    "device_id": "sensor_device_33",
+    "device_name": "geeni-camera",
+    "device_mac": "dc:29:19:95:3a:79",
+    "category": "camera"
+  },
+  {
+    "device_id": "sensor_device_34",
+    "device_name": "edge1",
+    "device_mac": "dc:a6:32:dc:27:d4",
+    "category": "network_infra"
+  },
+  {
+    "device_id": "sensor_device_35",
+    "device_name": "mqtt-broker",
+    "device_mac": "dc:a6:32:dc:28:46",
+    "category": "network_infra"
+  },
+  {
+    "device_id": "sensor_device_36",
+    "device_name": "switch",
+    "device_mac": "e0:46:ee:21:56:18",
+    "category": "network_infra"
+  },
+  {
+    "device_id": "sensor_device_37",
+    "device_name": "soil-sensor",
+    "device_mac": "f0:08:d1:ce:cf:0c",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_38",
+    "device_name": "sound-sensor",
+    "device_mac": "f0:08:d1:ce:cf:c8",
+    "category": "environmental_sensor"
+  },
+  {
+    "device_id": "sensor_device_39",
+    "device_name": null,
+    "device_mac": null,
+    "category": "unidentified"
+  },
+  {
+    "device_id": "sensor_device_40",
+    "device_name": null,
+    "device_mac": null,
+    "category": "unidentified"
+  }
+]

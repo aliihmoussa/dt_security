@@ -13,13 +13,15 @@ import socket from "./socket";
 // Lazy-loaded so three.js/@react-three/fiber/@react-three/drei (~150-250KB
 // gzipped) only load for users who actually open the 3D View tab.
 const Topology3D = lazy(() => import("./components/Topology3D/Topology3D"));
+const FacilityTwin = lazy(() => import("./components/FacilityTwin/FacilityTwin"));
 
-type Tab = "overview" | "monitoring" | "topology" | "scripts";
+type Tab = "overview" | "monitoring" | "topology" | "facility" | "scripts";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview",   label: "Overview" },
   { id: "monitoring", label: "Monitoring" },
   { id: "topology",   label: "3D View" },
+  { id: "facility",   label: "Digital Twin" },
   { id: "scripts",    label: "Scripts" },
 ];
 
@@ -135,6 +137,13 @@ export default function App() {
         {activeTab === "topology" && (
           <Suspense fallback={<p className="text-slate-500 text-sm p-4">Loading 3D view…</p>}>
             <Topology3D onSelectDevice={setSelectedDevice} />
+          </Suspense>
+        )}
+
+        {/* ── Digital Twin ─────────────────────────────────────────────────── */}
+        {activeTab === "facility" && (
+          <Suspense fallback={<p className="text-slate-500 text-sm p-4">Loading facility…</p>}>
+            <FacilityTwin onSelectDevice={setSelectedDevice} />
           </Suspense>
         )}
 

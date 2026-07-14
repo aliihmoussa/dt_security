@@ -9,6 +9,7 @@ import { Device } from "../types";
 export function useDevices(intervalMs = 2000) {
   const [devices, setDevices] = useState<Device[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   const fetchDevices = async () => {
     try {
@@ -17,6 +18,7 @@ export function useDevices(intervalMs = 2000) {
       const data = await res.json();
       setDevices(data);
       setError(null);
+      setLastUpdated(Date.now()); // only on success — "last updated" means last successful sync
     } catch (e) {
       setError(String(e));
     }
@@ -28,5 +30,5 @@ export function useDevices(intervalMs = 2000) {
     return () => clearInterval(t);
   }, [intervalMs]);
 
-  return { devices, error, refetch: fetchDevices };
+  return { devices, error, refetch: fetchDevices, lastUpdated };
 }

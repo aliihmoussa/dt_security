@@ -50,20 +50,24 @@ class DeviceService:
 
     @staticmethod
     def _map_thing(thing: dict) -> dict:
-        thing_id  = thing.get("thingId", "")
-        net_props = thing.get("features", {}).get("network", {}).get("properties", {})
+        thing_id   = thing.get("thingId", "")
+        net_props  = thing.get("features", {}).get("network", {}).get("properties", {})
+        attributes = thing.get("attributes", {})
         return {
             "id":          thing_id.split(":")[-1],
             "thing_id":    thing_id,
             "status":      net_props.get("status", "active"),
             "attack_type": net_props.get("attack_type"),
             "confidence":  net_props.get("confidence"),
-            "criticality": thing.get("attributes", {}).get("criticality", "standard"),
+            "criticality": attributes.get("criticality", "standard"),
+            "device_name": attributes.get("device_name"),
+            "category":    attributes.get("category", "unidentified"),
         }
 
     @staticmethod
     def _map_thing_detail(device_id: str, thing: dict) -> dict:
-        net_props = thing.get("features", {}).get("network", {}).get("properties", {})
+        net_props  = thing.get("features", {}).get("network", {}).get("properties", {})
+        attributes = thing.get("attributes", {})
         return {
             "id":               device_id,
             "thing_id":         thing.get("thingId", ""),
@@ -74,5 +78,7 @@ class DeviceService:
             "last_updated":     net_props.get("last_updated"),
             "max_pkt_per_sec":  net_props.get("max_pkt_per_sec"),
             "quarantine_since": net_props.get("quarantine_since"),
-            "criticality":      thing.get("attributes", {}).get("criticality", "standard"),
+            "criticality":      attributes.get("criticality", "standard"),
+            "device_name":      attributes.get("device_name"),
+            "category":         attributes.get("category", "unidentified"),
         }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShapEntry } from "../types";
 import ShapBars from "./ShapBars";
 
@@ -13,6 +13,8 @@ interface DeviceDetail {
   max_pkt_per_sec: number | null;
   quarantine_since: string | null;
   criticality: string;
+  device_name: string | null;
+  category: string;
 }
 
 interface Props {
@@ -80,24 +82,41 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
     }
   };
 
-  if (!deviceId) return null;
+  // Holds the last non-null id across the close animation so the header
+  // doesn't blank out while the drawer is still sliding away — `deviceId`
+  // itself goes null synchronously on close, well before the CSS transition
+  // finishes. Computed during render (not an effect) so it's already
+  // correct on the very first open, not one frame late.
+  const prevIdRef = useRef<string | null>(null);
+  if (deviceId) prevIdRef.current = deviceId;
+  const displayId = deviceId ?? prevIdRef.current;
+  const isOpen = !!deviceId;
 
   return (
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 z-40"
+        className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-300 ${
+          isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
         onClick={onClose}
       />
 
       {/* Drawer */}
-      <div className="fixed right-0 top-0 h-full w-80 bg-slate-900 border-l border-slate-700 z-50 flex flex-col shadow-2xl">
+      <div
+        className={`fixed right-0 top-0 h-full w-80 bg-slate-900 border-l border-slate-700 z-50 flex flex-col shadow-2xl transition-transform duration-300 ease-out ${
+          isOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
           <div>
-            <h2 className="font-semibold text-slate-100 text-sm">{deviceId}</h2>
+            <h2 className="font-semibold text-slate-100 text-sm">{displayId}</h2>
+            {detail?.device_name && (
+              <p className="text-xs text-sky-400 mt-0.5">{detail.device_name}</p>
+            )}
             <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-              factory:{deviceId}
+              factory:{displayId}
             </p>
           </div>
           <button
@@ -127,6 +146,7 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
                   {detail.criticality}
                 </span>
               } />
+              <Row label="Category" value={detail.category.replace("_", " ")} />
               <Row label="Attack type"  value={detail.attack_type?.toUpperCase()} />
               <Row
                 label="Confidence"
