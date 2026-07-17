@@ -1,4 +1,18 @@
+import re
+from datetime import datetime, timedelta
+
 from src.dashboard.repositories.influx_repository import InfluxRepository
+
+# device_id is interpolated directly into a Flux query string (see
+# InfluxRepository.get_shap_latest) — validate the charset here, at the
+# HTTP-input boundary, rather than trust it blindly.
+_DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+# Alert and its SHAP triple share the exact same write timestamp (see
+# detector.py's ts_now / explainer.py's alert_ts) — a couple seconds of
+# padding comfortably absorbs clock/precision slack without risking overlap
+# with a different alert (ALERT_COOLDOWN_SECONDS is 60s per device).
+_ALERT_TIME_PAD = timedelta(seconds=2)
 
 _FEATURE_LABELS: dict[str, str] = {
     "network_packets_all_count":        "Total packet volume",
@@ -47,8 +61,25 @@ class ShapService:
     def __init__(self, influx_repo: InfluxRepository):
         self._repo = influx_repo
 
-    def get_latest(self) -> list[dict]:
-        records = self._repo.get_shap_latest()
+    def get_latest(self, device_id: str | None = None, at: str | None = None) -> list[dict]:
+        if device_id is not None and not _DEVICE_ID_RE.match(device_id):
+            raise ValueError(f"invalid device_id: {device_id!r}")
+
+        at_start = at_stop = None
+        if at is not None:
+            if device_id is None:
+                raise ValueError("'at' requires 'device_id'")
+            try:
+                # Re-serialize (never pass the raw string through) before it
+                # reaches the Flux query — same boundary-validation principle
+                # as _DEVICE_ID_RE above, but for a timestamp instead of an id.
+                ts = datetime.fromisoformat(at.replace(" ", "T"))
+            except ValueError:
+                raise ValueError(f"invalid 'at' timestamp: {at!r}")
+            at_start = (ts - _ALERT_TIME_PAD).isoformat()
+            at_stop  = (ts + _ALERT_TIME_PAD).isoformat()
+
+        records = self._repo.get_shap_latest(device_id, at_start, at_stop)
         rows    = [self._map(r) for r in records]
         return self._dedup_by_rank(rows)[:3]
 

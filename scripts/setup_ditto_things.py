@@ -4,7 +4,12 @@ Create all 40 Eclipse Ditto Things for the DataSense device fleet.
 Each Thing follows this structure:
     factory:sensor_device_XX
       attributes:
-        criticality: "critical" | "standard"
+        criticality:  "critical" | "standard"
+        device_name:  real DataSense device identity (e.g. "flame-sensor"), or
+                      null for the 2 devices with no recovered identity —
+                      see scripts/build_device_roster.py / config/device_roster.json
+        category:     "camera" | "network_infra" | "smart_plug" |
+                       "environmental_sensor" | "unidentified"
       features:
         sensors:
           properties: { ranges_avg, ranges_max, ranges_min, ranges_std_deviation,
@@ -30,19 +35,39 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from config.settings import (
     DITTO_URL, DITTO_USER, DITTO_PASSWORD, DITTO_NAMESPACE,
-    DITTO_TIMEOUT, DATASENSE_DEVICES, CRITICAL_DEVICES,
+    DITTO_TIMEOUT, DATASENSE_DEVICES, CRITICAL_DEVICES, ROOT_DIR,
 )
 
 AUTH   = (DITTO_USER, DITTO_PASSWORD)
 HEADERS = {"Content-Type": "application/json"}
 
+ROSTER_PATH = ROOT_DIR / "config" / "device_roster.json"
 
-def _thing_body(device_id: str, criticality: str) -> dict:
+
+def _load_roster() -> dict[str, dict]:
+    """device_id -> {device_name, category} from build_device_roster.py's output.
+
+    Missing file/entries degrade to device_name=None, category="unidentified"
+    rather than erroring — the roster is an enrichment, not a hard dependency
+    for Thing creation.
+    """
+    if not ROSTER_PATH.exists():
+        logger.warning(f"{ROSTER_PATH} not found — run scripts/build_device_roster.py first. "
+                        f"Things will be created without real device identities.")
+        return {}
+    entries = json.loads(ROSTER_PATH.read_text())
+    return {e["device_id"]: e for e in entries}
+
+
+def _thing_body(device_id: str, criticality: str, roster: dict[str, dict]) -> dict:
+    entry = roster.get(device_id, {})
     return {
         "attributes": {
             "device_id":   device_id,
             "criticality": criticality,
             "dataset":     "CIC-IIoT-2025-DataSense",
+            "device_name": entry.get("device_name"),
+            "category":    entry.get("category", "unidentified"),
         },
         "features": {
             "sensors": {
@@ -70,10 +95,10 @@ def _thing_body(device_id: str, criticality: str) -> dict:
     }
 
 
-def create_thing(device_id: str, criticality: str) -> bool:
+def create_thing(device_id: str, criticality: str, roster: dict[str, dict]) -> bool:
     thing_id = f"{DITTO_NAMESPACE}:{device_id}"
     url      = f"{DITTO_URL}/api/2/things/{thing_id}"
-    body     = _thing_body(device_id, criticality)
+    body     = _thing_body(device_id, criticality, roster)
 
     try:
         r = requests.put(url, auth=AUTH, headers=HEADERS,
@@ -132,6 +157,7 @@ def run(delete_first: bool = False, device: str | None = None) -> None:
         sys.exit(1)
 
     devices = [device] if device else DATASENSE_DEVICES
+    roster  = _load_roster()
 
     if delete_first:
         logger.info("Deleting existing Things …")
@@ -143,7 +169,7 @@ def run(delete_first: bool = False, device: str | None = None) -> None:
     ok = 0
     for dev in devices:
         criticality = "critical" if dev in CRITICAL_DEVICES else "standard"
-        if create_thing(dev, criticality):
+        if create_thing(dev, criticality, roster):
             ok += 1
 
     logger.info(f"Done: {ok}/{len(devices)} Things created/updated.")

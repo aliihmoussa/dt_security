@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ShapEntry } from "../types";
 import socket from "../socket";
+import ShapBars from "./ShapBars";
 
 const ATTACK_COLOR: Record<string, string> = {
   ddos:       "text-red-400   bg-red-900/40   border-red-700",
@@ -69,15 +70,23 @@ function getAttackExplanation(attackType: string, topLabel: string, topPct: numb
     `Review the feature bars above for the full attribution breakdown.`;
 }
 
-export default function ShapPanel() {
+interface Props {
+  pinned?: { device_id: string; time: string } | null;
+  onUnpin?: () => void;
+}
+
+export default function ShapPanel({ pinned, onUnpin }: Props) {
   const [shap, setShap]       = useState<ShapEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState<string | null>(null);
   const [cleared, setCleared] = useState(false);
 
-  const fetchShap = async () => {
+  const fetchShap = async (target?: { device_id: string; time: string } | null) => {
     try {
-      const res = await fetch("/api/shap");
+      const url = target
+        ? `/api/shap?device_id=${encodeURIComponent(target.device_id)}&at=${encodeURIComponent(target.time)}`
+        : "/api/shap";
+      const res = await fetch(url);
       const data = await res.json();
       if (data.error) { setError(data.error); return; }
       if (Array.isArray(data)) { setShap(data); setError(null); setCleared(false); }
@@ -93,21 +102,32 @@ export default function ShapPanel() {
     setCleared(true);
   };
 
+  // Pinned to a specific alert (row click in AlertsTable) — fetch that
+  // alert's exact SHAP by device_id + timestamp instead of the global latest.
   useEffect(() => {
+    if (!pinned) return;
+    setLoading(true);
+    fetchShap(pinned);
+  }, [pinned?.device_id, pinned?.time]);
+
+  // Global-latest mode — fetch on mount and after each new alert. Skipped
+  // while pinned, so a new attack elsewhere doesn't yank the view away from
+  // the alert the user explicitly selected.
+  useEffect(() => {
+    if (pinned) return;
     fetchShap();
     const handler = () => {
       setCleared(false);
       // 3 s delay: SHAP runs in a background thread and writes to InfluxDB
       // asynchronously — 1.5 s is often not enough for the write to land.
-      setTimeout(fetchShap, 3000);
+      setTimeout(() => fetchShap(), 3000);
     };
     socket.on("alert", handler);
     return () => { socket.off("alert", handler); };
-  }, []);
+  }, [pinned]);
 
   // Derive context from first entry (all share same attack_type / confidence)
   const ctx = shap[0];
-  const maxAbsPct = Math.max(...shap.map((s) => s.shap_abspct), 1);
 
   return (
     <section className="bg-slate-900 rounded-xl p-4 border border-slate-700 flex flex-col gap-3">
@@ -115,7 +135,15 @@ export default function ShapPanel() {
       <div className="flex items-start justify-between">
         <div>
           <h2 className="font-semibold text-slate-100 text-sm">SHAP Attribution</h2>
-          <p className="text-[10px] text-slate-500 mt-0.5">Top-3 features · last alert</p>
+          <p className="text-[10px] mt-0.5">
+            {pinned ? (
+              <span className="text-orange-400">
+                Top-3 features · pinned: {pinned.device_id.replace("sensor_device_", "dev_")} @ {new Date(pinned.time).toLocaleTimeString()}
+              </span>
+            ) : (
+              <span className="text-slate-500">Top-3 features · last alert</span>
+            )}
+          </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
           {ctx && (
@@ -128,7 +156,16 @@ export default function ShapPanel() {
               </span>
             </>
           )}
-          {shap.length > 0 && (
+          {pinned && onUnpin && (
+            <button
+              onClick={onUnpin}
+              title="Unpin — follow the latest alert again"
+              className="text-orange-400 hover:text-orange-300 text-xs px-1.5 py-0.5 rounded hover:bg-slate-800 transition-colors"
+            >
+              ✕ Unpin
+            </button>
+          )}
+          {!pinned && shap.length > 0 && (
             <button
               onClick={handleClear}
               title="Clear SHAP attribution"
@@ -158,7 +195,11 @@ export default function ShapPanel() {
       {loading && <p className="text-slate-600 text-xs">Loading…</p>}
       {!loading && !error && shap.length === 0 && (
         <p className="text-slate-600 text-xs">
-          {cleared ? "Cleared — will repopulate on next alert." : "No SHAP data yet — run an attack to populate."}
+          {pinned
+            ? "No SHAP data recorded for this alert."
+            : cleared
+              ? "Cleared — will repopulate on next alert."
+              : "No SHAP data yet — run an attack to populate."}
         </p>
       )}
       {error && (
@@ -183,47 +224,7 @@ export default function ShapPanel() {
       )}
 
       {/* Feature bars */}
-      <div className="space-y-4">
-        {shap.map((s) => {
-          const isPos    = s.direction === "positive";
-          const barColor = isPos ? "bg-emerald-500" : "bg-red-500";
-          const pctText  = `${s.shap_pct > 0 ? "+" : ""}${s.shap_pct.toFixed(1)}%`;
-          const pctColor = isPos ? "text-emerald-400" : "text-red-400";
-          const barWidth = `${(s.shap_abspct / maxAbsPct) * 100}%`;
-          const icon     = isPos ? "▲" : "▼";
-
-          return (
-            <div key={`${s.rank}-${s.feature}`}>
-              {/* Feature name + percentage */}
-              <div className="flex items-baseline justify-between mb-1 gap-2">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className={`text-[10px] font-bold ${pctColor} shrink-0`}>{icon}</span>
-                  <span
-                    className="text-[11px] text-slate-300 truncate"
-                    title={s.feature}
-                  >
-                    {s.feature}
-                  </span>
-                </div>
-                <span className={`text-xs font-mono font-bold whitespace-nowrap ${pctColor}`}>
-                  {pctText}
-                </span>
-              </div>
-
-              {/* Bar */}
-              <div className="h-2 bg-slate-800 rounded-full overflow-hidden mb-1">
-                <div
-                  className={`h-full ${barColor} rounded-full transition-all duration-500`}
-                  style={{ width: barWidth }}
-                />
-              </div>
-
-              {/* Human label */}
-              <p className="text-[10px] text-slate-600 leading-tight">{s.human_label}</p>
-            </div>
-          );
-        })}
-      </div>
+      <ShapBars shap={shap} />
 
       {/* Footer: absolute SHAP reference */}
       {shap.length > 0 && (

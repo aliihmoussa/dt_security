@@ -25,19 +25,38 @@ from(bucket: "{self._bucket}")
 """
         return self._query(flux)
 
-    def get_shap_latest(self) -> list:
+    def get_shap_latest(
+        self, device_id: str | None = None, at_start: str | None = None, at_stop: str | None = None,
+    ) -> list:
         # Each alert writes exactly 4 fields × 3 ranks = 12 records sharing
         # the same nanosecond timestamp.  tail(n:12) pins to the latest alert
         # regardless of how many attack_types exist in the window.
+        # When device_id is given, the extra filter runs before group()/tail()
+        # so tail(n:12) pins to that device's latest alert instead of the
+        # global latest — device_id is already a tag on every shap_values point.
+        #
+        # When at_start/at_stop are given (a tight window around one alert's
+        # exact write timestamp — alert and SHAP share the same ts_now, see
+        # detector.py/explainer.py), the range clause itself isolates that
+        # single alert's 12 points, so tail(n:12) is skipped rather than
+        # risking it pinning to a *later* alert that also falls in -30m.
+        device_filter = (
+            f'\n  |> filter(fn: (r) => r.device_id == "{device_id}")' if device_id else ""
+        )
+        if at_start and at_stop:
+            range_clause = f'range(start: {at_start}, stop: {at_stop})'
+            tail_clause  = ""
+        else:
+            range_clause = "range(start: -30m)"
+            tail_clause  = "\n  |> tail(n: 12)"
         flux = f"""
 from(bucket: "{self._bucket}")
-  |> range(start: -30m)
+  |> {range_clause}
   |> filter(fn: (r) => r._measurement == "shap_values")
   |> filter(fn: (r) => r._field == "shap_abspct" or r._field == "shap_pct"
-        or r._field == "shap_absval" or r._field == "confidence")
+        or r._field == "shap_absval" or r._field == "confidence"){device_filter}
   |> group()
-  |> sort(columns: ["_time"], desc: false)
-  |> tail(n: 12)
+  |> sort(columns: ["_time"], desc: false){tail_clause}
   |> pivot(
        rowKey:      ["rank", "feature_name", "direction", "attack_type", "device_id"],
        columnKey:   ["_field"],

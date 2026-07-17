@@ -31,7 +31,12 @@ function fmt(ts: string) {
   }
 }
 
-export default function AlertsTable() {
+interface Props {
+  selectedAlert?: { device_id: string; time: string } | null;
+  onSelectAlert?: (alert: { device_id: string; time: string } | null) => void;
+}
+
+export default function AlertsTable({ selectedAlert, onSelectAlert }: Props) {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -60,11 +65,11 @@ export default function AlertsTable() {
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-semibold text-slate-100">
           Attack Alerts
-          <span className="ml-2 text-xs text-slate-500 font-normal">last 50</span>
+          <span className="ml-2 text-xs text-slate-500 font-normal">last 50 · click a row for its SHAP</span>
         </h2>
         {alerts.length > 0 && (
           <button
-            onClick={() => setAlerts([])}
+            onClick={() => { setAlerts([]); onSelectAlert?.(null); }}
             title="Clear alert list"
             className="text-slate-600 hover:text-slate-300 text-xs px-1.5 py-0.5 rounded hover:bg-slate-800 transition-colors"
           >
@@ -95,8 +100,17 @@ export default function AlertsTable() {
               };
               const lowConf    = a.confidence < CONFIDENCE_THRESHOLD;
               const needsReview = a.action === "alert_only" && lowConf;
+              const isSelected = selectedAlert?.device_id === a.device_id && selectedAlert?.time === a.time;
               return (
-                <tr key={i} className="border-t border-slate-800 hover:bg-slate-800/40">
+                <tr
+                  key={i}
+                  onClick={() => onSelectAlert?.(isSelected ? null : { device_id: a.device_id, time: a.time })}
+                  className={`border-t cursor-pointer transition-colors ${
+                    isSelected
+                      ? "border-orange-700 bg-orange-950/30"
+                      : "border-slate-800 hover:bg-slate-800/40"
+                  }`}
+                >
                   <td className="py-1 pr-3 text-slate-500 whitespace-nowrap">{fmt(a.time)}</td>
                   <td className="py-1 pr-3 text-slate-300 whitespace-nowrap">
                     {a.device_id.replace("sensor_device_", "dev_")}

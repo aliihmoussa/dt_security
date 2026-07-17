@@ -1,7 +1,9 @@
 """
 Graduated autonomous response engine.
 
-Takes (attack_type, confidence, device_id) → executes Ditto REST action.
+Takes (attack_type, confidence, device_id, criticality, mse, threshold) →
+scores the alert via a multi-criteria TOPSIS decision engine
+(src/decision/engine.py) → executes Ditto REST action.
 All Ditto state is written to the `network` feature of the Thing.
 
 Actions:
@@ -10,13 +12,25 @@ Actions:
     blocked      → set status="blocked"    (simulator checks this and stops publishing)
     quarantine   → set status="quarantine" + flag quarantine_since timestamp
     alert_only   → no Ditto write; log only
+    log_only     → no Ditto write, no InfluxDB write here (detector.py already
+                   unconditionally logs every decision to InfluxDB)
 
-Human confirmation required for (dos|ddos, critical) — fires alert_only until
-an operator ACKs via /api/2/things/{id}/features/network/properties/status PUT.
+Human confirmation required for (dos|ddos, critical): the TOPSIS score alone
+does not guarantee this combination stays below "isolate", so it is enforced
+as a categorical guardrail (config/decision_config.yaml:
+human_confirmation_guardrail) layered after the graded score — downgrades to
+alert_human/rate_limit until an operator ACKs via acknowledge(device_id).
+
+RESPONSE_MATRIX / HUMAN_CONFIRMATION_REQUIRED / CONFIDENCE_THRESHOLD below are
+retained only for legacy_decide(), used by src/training/evaluate_decision.py
+for the before/after tier-shift comparison — they are no longer read by the
+live decision path (see config/settings.py for the same note).
 """
 
 import time
 import requests
+import yaml
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from loguru import logger
 
@@ -26,15 +40,90 @@ from config.settings import (
     CONFIDENCE_THRESHOLD, RATE_LIMIT_PPS, MQTT_QOS_BY_ACTION,
     MQTT_QOS_TELEMETRY,
 )
+from src.decision.engine import DecisionEngine, DEFAULT_CONFIG_PATH
 
 AUTH    = (DITTO_USER, DITTO_PASSWORD)
 HEADERS = {"Content-Type": "application/json"}
+
+
+@dataclass
+class ResponseResult:
+    action: str
+    tier: str
+    score: float
+
+
+def legacy_decide(attack_type: str, confidence: float, criticality: str) -> str:
+    """
+    Pre-TOPSIS decision logic, frozen verbatim (minus device_id-keyed
+    pending-human bookkeeping, which never changes the returned action —
+    RESPONSE_MATRIX already maps (dos|ddos, critical) to "rate_limit", so the
+    guardrail's only live effect in the original code was logging/bookkeeping).
+    Used only by src/training/evaluate_decision.py for the before/after
+    tier-shift comparison; not called from the live path.
+    """
+    if confidence < CONFIDENCE_THRESHOLD:
+        return "alert_only"
+    key = (attack_type.lower(), criticality.lower())
+    action = RESPONSE_MATRIX.get(key, "alert_only")
+    if key in HUMAN_CONFIRMATION_REQUIRED:
+        action = "rate_limit"
+    return action
 
 
 class ResponseEngine:
 
     def __init__(self) -> None:
         self._pending_human: set[str] = set()
+        self._decision = DecisionEngine()
+        cfg = yaml.safe_load(DEFAULT_CONFIG_PATH.read_text())
+        self._tier_action_map = cfg["tier_action_map"]
+        self._guardrail = cfg["human_confirmation_guardrail"]
+
+    def resolve(
+        self,
+        device_id: str,
+        attack_type: str,
+        confidence: float,
+        criticality: str,
+        mse: float,
+        threshold: float,
+    ) -> ResponseResult:
+        """
+        Pure decision resolution: score the alert via the TOPSIS decision
+        engine and apply the human-confirmation guardrail — no Ditto/InfluxDB
+        side effects. Used by decide() (live path) and by
+        src/training/evaluate_decision.py (offline batch replay, where
+        calling decide() directly would fire real HTTP requests at Ditto
+        for every test row).
+        """
+        result = self._decision.decide(
+            attack_type=attack_type,
+            confidence=confidence,
+            criticality=criticality,
+            mse=mse,
+            threshold=threshold,
+        )
+        tier   = result.tier
+        action = self._action_for_tier(tier, attack_type)
+
+        g = self._guardrail
+        guardrail_applies = (
+            tier == "isolate"
+            and attack_type.lower() in g["attack_types"]
+            and criticality.lower() == g["criticality"]
+        )
+        if guardrail_applies:
+            if device_id not in self._pending_human:
+                logger.warning(
+                    f"[{device_id}] {attack_type} on CRITICAL device — "
+                    f"human confirmation required. Downgrading to {g['force_tier']}."
+                )
+                self._pending_human.add(device_id)
+            tier   = g["force_tier"]
+            action = g["force_action"]
+
+        return ResponseResult(action=action, tier=tier, score=result.score)
 
     def decide(
         self,
@@ -42,36 +131,26 @@ class ResponseEngine:
         attack_type: str,
         confidence: float,
         criticality: str,
-    ) -> str:
+        mse: float,
+        threshold: float,
+    ) -> ResponseResult:
         """
-        Return the action string and execute it against Ditto.
-        Returns the action taken (string).
+        Resolve the decision (see resolve()), execute the resulting action
+        against Ditto, and return the full result (action, tier, score).
         """
-        if confidence < CONFIDENCE_THRESHOLD:
-            logger.warning(
-                f"[{device_id}] Low confidence {confidence:.2f} for {attack_type} "
-                f"— alert only (human-in-the-loop)"
-            )
-            self._write_alert_only(device_id, attack_type, confidence)
-            return "alert_only"
-
-        key    = (attack_type.lower(), criticality.lower())
-        action = RESPONSE_MATRIX.get(key, "alert_only")
-
-        if key in HUMAN_CONFIRMATION_REQUIRED and device_id not in self._pending_human:
-            logger.warning(
-                f"[{device_id}] {attack_type} on CRITICAL device — "
-                f"human confirmation required. Downgrading to rate_limit."
-            )
-            self._pending_human.add(device_id)
-            action = "rate_limit"
-
+        result = self.resolve(device_id, attack_type, confidence, criticality, mse, threshold)
         logger.info(
-            f"[{device_id}] {attack_type} conf={confidence:.3f} "
-            f"criticality={criticality} → action={action}"
+            f"[{device_id}] {attack_type} conf={confidence:.3f} criticality={criticality} "
+            f"score={result.score:.3f} tier={result.tier} → action={result.action}"
         )
-        self._execute(device_id, action, attack_type, confidence)
-        return action
+        self._execute(device_id, result.action, attack_type, confidence)
+        return result
+
+    def _action_for_tier(self, tier: str, attack_type: str) -> str:
+        mapping = self._tier_action_map[tier]
+        if isinstance(mapping, dict):
+            return mapping["overrides"].get(attack_type.lower(), mapping["default"])
+        return mapping
 
     def acknowledge(self, device_id: str) -> None:
         """Operator ACK for human-confirmation devices."""
@@ -106,6 +185,14 @@ class ResponseEngine:
 
         elif action == "quarantine":
             props = {**base_props, "status": "quarantine", "quarantine_since": now}
+
+        elif action == "log_only":
+            # No Ditto write at all — detector.py already unconditionally
+            # writes every decision (tier, score, mse, confidence) to
+            # InfluxDB regardless of action, so the "log" requirement is
+            # already satisfied structurally.
+            logger.info(f"[{device_id}] log_only — no Ditto write.")
+            return
 
         else:  # alert_only
             self._write_alert_only(device_id, attack_type, confidence)

@@ -50,6 +50,10 @@ export default function DeviceCard({ device, onReset, onClick }: Props) {
         )}
       </div>
 
+      {device.device_name && (
+        <span className="text-[10px] text-slate-500 truncate -mt-0.5">{device.device_name}</span>
+      )}
+
       <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold w-fit ${badgeCls}`}>
         {device.status.toUpperCase().replace("_", " ")}
       </span>

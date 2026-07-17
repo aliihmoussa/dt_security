@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ShapEntry } from "../types";
+import ShapBars from "./ShapBars";
 
 interface DeviceDetail {
   id: string;
@@ -11,11 +13,15 @@ interface DeviceDetail {
   max_pkt_per_sec: number | null;
   quarantine_since: string | null;
   criticality: string;
+  device_name: string | null;
+  category: string;
 }
 
 interface Props {
   deviceId: string | null;
   onClose: () => void;
+  /** Optional — omitted callers (e.g. a future standalone use of this drawer) just don't get the link. */
+  onViewInFacility?: (deviceId: string) => void;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -35,10 +41,11 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export default function DeviceDrawer({ deviceId, onClose }: Props) {
+export default function DeviceDrawer({ deviceId, onClose, onViewInFacility }: Props) {
   const [detail, setDetail] = useState<DeviceDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [shap, setShap] = useState<ShapEntry[]>([]);
 
   useEffect(() => {
     if (!deviceId) return;
@@ -50,6 +57,14 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
       .then(setDetail)
       .catch(() => setDetail(null))
       .finally(() => setLoading(false));
+  }, [deviceId]);
+
+  useEffect(() => {
+    if (!deviceId) { setShap([]); return; }
+    fetch(`/api/shap?device_id=${deviceId}`)
+      .then((r) => r.json())
+      .then((data) => setShap(Array.isArray(data) ? data : []))
+      .catch(() => setShap([]));
   }, [deviceId]);
 
   const handleReset = async () => {
@@ -69,24 +84,41 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
     }
   };
 
-  if (!deviceId) return null;
+  // Holds the last non-null id across the close animation so the header
+  // doesn't blank out while the drawer is still sliding away — `deviceId`
+  // itself goes null synchronously on close, well before the CSS transition
+  // finishes. Computed during render (not an effect) so it's already
+  // correct on the very first open, not one frame late.
+  const prevIdRef = useRef<string | null>(null);
+  if (deviceId) prevIdRef.current = deviceId;
+  const displayId = deviceId ?? prevIdRef.current;
+  const isOpen = !!deviceId;
 
   return (
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 z-40"
+        className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-300 ${
+          isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
         onClick={onClose}
       />
 
       {/* Drawer */}
-      <div className="fixed right-0 top-0 h-full w-80 bg-slate-900 border-l border-slate-700 z-50 flex flex-col shadow-2xl">
+      <div
+        className={`fixed right-0 top-0 h-full w-80 bg-slate-900 border-l border-slate-700 z-50 flex flex-col shadow-2xl transition-transform duration-300 ease-out ${
+          isOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700">
           <div>
-            <h2 className="font-semibold text-slate-100 text-sm">{deviceId}</h2>
+            <h2 className="font-semibold text-slate-100 text-sm">{displayId}</h2>
+            {detail?.device_name && (
+              <p className="text-xs text-sky-400 mt-0.5">{detail.device_name}</p>
+            )}
             <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-              factory:{deviceId}
+              factory:{displayId}
             </p>
           </div>
           <button
@@ -116,6 +148,7 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
                   {detail.criticality}
                 </span>
               } />
+              <Row label="Category" value={detail.category.replace("_", " ")} />
               <Row label="Attack type"  value={detail.attack_type?.toUpperCase()} />
               <Row
                 label="Confidence"
@@ -144,6 +177,15 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
                   : null}
               />
               <Row label="Thing ID" value={detail.thing_id} />
+
+              {shap.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-slate-800">
+                  <h3 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-3">
+                    SHAP Attribution · Top 3
+                  </h3>
+                  <ShapBars shap={shap} />
+                </div>
+              )}
             </>
           )}
         </div>
@@ -152,6 +194,15 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
         <div className="px-5 py-4 border-t border-slate-700 space-y-2">
           {resetMsg && (
             <p className="text-xs text-slate-400">{resetMsg}</p>
+          )}
+          {onViewInFacility && deviceId && (
+            <button
+              onClick={() => onViewInFacility(deviceId)}
+              className="w-full py-2 text-sm font-semibold rounded transition-colors
+                bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+            >
+              View in 3D facility
+            </button>
           )}
           <button
             onClick={handleReset}

@@ -119,13 +119,23 @@ class AsyncExplainer:
             try:
                 import shap
                 vals = explainer.shap_values(row)
-                # vals may be list-of-arrays (one per class) or single array
+                # SHAP's multi-class output shape varies by version: list of
+                # (1,F) arrays (one per class, older convention), a single
+                # (1,F) array (binary/regression), or a single (1,F,C) array
+                # (newer convention — this is what this shap version actually
+                # returns for this 8-class model). All three must be reduced
+                # to a single (1,F) array before ranking features, selecting
+                # the class with the largest total |SHAP| as a proxy for "the
+                # predicted class" (matches the original list-based heuristic).
                 if isinstance(vals, list):
-                    vals = vals[np.argmax([np.abs(v).sum() for v in vals])]
+                    vals = vals[int(np.argmax([np.abs(v).sum() for v in vals]))]
+                elif vals.ndim == 3:
+                    class_idx = int(np.argmax(np.abs(vals[0]).sum(axis=0)))
+                    vals = vals[:, :, class_idx]
                 flat = np.abs(vals[0]) if vals.ndim == 2 else np.abs(vals)
                 top3_idx = flat.argsort()[::-1][:3]
                 result.extend([
-                    (self._features[i], float(vals[0, i] if vals.ndim == 2 else vals[i]))
+                    (self._features[int(i)], float(vals[0, i] if vals.ndim == 2 else vals[i]))
                     for i in top3_idx
                 ])
             except Exception as e:

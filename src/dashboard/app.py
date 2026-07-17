@@ -97,15 +97,15 @@ def _start_alert_poller(influx_repo) -> None:
             for record in influx_repo.get_alerts(limit=50):
                 v      = record.values
                 ts     = str(record.get_time())
-                device = v.get("device_id_str") or v.get("device_id", "")
+                device = v.get("device_id", "")
                 key    = f"{ts}:{device}"
                 if key not in seen:
                     seen.add(key)
                     socketio.emit("alert", {
                         "time":        ts,
                         "device_id":   device,
-                        "attack_type": v.get("attack_type_str", ""),
-                        "action":      v.get("action_str", ""),
+                        "attack_type": v.get("attack_type", ""),
+                        "action":      v.get("action", ""),
                         "confidence":  v.get("confidence", 0),
                         "mse":         v.get("mse", 0),
                         "total_ms":    v.get("total_ms", 0),

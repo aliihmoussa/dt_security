@@ -20,7 +20,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Python dependencies before copying source so this layer is cached
 # unless requirements.txt changes (avoids re-downloading 2 GB on every code edit)
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --default-timeout=120 --retries 10 -r requirements.txt
 
 # Copy project source (models/ and data/raw excluded via .dockerignore)
 COPY . .

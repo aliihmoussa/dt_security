@@ -1,3 +1,5 @@
+export type DeviceCategory = "camera" | "network_infra" | "smart_plug" | "environmental_sensor" | "unidentified";
+
 export interface Device {
   id: string;
   thing_id: string;
@@ -5,6 +7,11 @@ export interface Device {
   attack_type: string | null;
   confidence: number | null;
   criticality: "standard" | "critical";
+  // Real DataSense device identity recovered from the raw dataset (see
+  // scripts/build_device_roster.py) — null for the 2 of 40 devices with no
+  // recovered identity, not a fabricated value.
+  device_name: string | null;
+  category: DeviceCategory;
 }
 
 export interface Alert {

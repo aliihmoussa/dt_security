@@ -1,0 +1,83 @@
+# Multi-criteria decision engine configuration (TOPSIS with fixed a priori
+# reference solutions — see src/decision/topsis.py for the method note).
+#
+# Criteria are pre-normalized to [0,1] before scoring:
+#   anomaly_confidence         benefit  — LSTM reconstruction MSE relative to threshold
+#   classification_confidence  benefit  — XGBoost softmax max-probability
+#   attack_severity            benefit  — static ranking below
+#   device_criticality         benefit  — raises urgency to act
+#   false_isolation_cost       cost     — lowers willingness to auto-isolate
+#
+# device_criticality and false_isolation_cost are derived from the same
+# criticality flag but must pull in OPPOSITE directions (TOPSIS benefit vs.
+# cost criterion). false_isolation_cost's weight must stay >= device_criticality's
+# weight for a critical device to net out more cautious, not more isolate-prone
+# — this is enforced by tests/test_topsis.py's monotonicity test, not just this
+# comment, since it doesn't hold in closed form for every point in the 5D space.
+
+weights:
+  anomaly_confidence: 0.15
+  classification_confidence: 0.30
+  attack_severity: 0.30
+  device_criticality: 0.10
+  false_isolation_cost: 0.15
+
+# mse/threshold ratio is clipped at this multiple before scaling to [0,1]
+anomaly_confidence_clip: 2.0
+
+# Static severity ranking, user-specified order:
+# DDoS > DoS > MitM > Recon > Bruteforce > Malware > Web
+# linspace(1.0, 0.4, 7); "benign" included because XGBoost's 8-class output
+# can legitimately predict benign even after the LSTM's anomaly gate fires
+# (independent models) — omitting it would KeyError in production.
+attack_severity:
+  ddos: 1.00
+  dos: 0.90
+  mitm: 0.80
+  recon: 0.70
+  bruteforce: 0.60
+  malware: 0.50
+  web: 0.40
+  benign: 0.00
+
+device_criticality:
+  standard: 0.30
+  critical: 1.00
+
+false_isolation_cost:
+  standard: 0.30
+  critical: 1.00
+
+# Tiers checked in this order (highest bound first); first match wins.
+tier_bounds:
+  isolate: 0.80
+  throttle: 0.60
+  alert_human: 0.40
+  log_only: 0.00
+
+# tier -> Ditto action. "isolate" has per-attack-type overrides preserving
+# the nuance of the legacy RESPONSE_MATRIX (mitm -> quarantine, bruteforce -> lock_mqtt).
+tier_action_map:
+  isolate:
+    default: blocked
+    overrides:
+      mitm: quarantine
+      bruteforce: lock_mqtt
+  throttle: rate_limit
+  alert_human: alert_only
+  log_only: log_only
+
+# Hard, categorical override layered after the TOPSIS score — preserves the
+# exact legacy human-in-the-loop behavior for (dos|ddos, critical) regardless
+# of what the graded score alone would produce.
+#
+# Note: under the weights above, a critical device's score is mathematically
+# capped at ~0.754 (see tests/test_engine.py::test_critical_device_cannot_reach_isolate_tier),
+# structurally below the isolate bound (0.80) — so this guardrail is
+# currently defense-in-depth against future weight retuning, not the only
+# thing preventing auto-isolation of critical devices today.
+human_confirmation_guardrail:
+  attack_types: [dos, ddos]
+  criticality: critical
+  force_tier: alert_human
+  force_action: rate_limit
