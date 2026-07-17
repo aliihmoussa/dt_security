@@ -20,6 +20,8 @@ interface DeviceDetail {
 interface Props {
   deviceId: string | null;
   onClose: () => void;
+  /** Optional — omitted callers (e.g. a future standalone use of this drawer) just don't get the link. */
+  onViewInFacility?: (deviceId: string) => void;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -39,7 +41,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export default function DeviceDrawer({ deviceId, onClose }: Props) {
+export default function DeviceDrawer({ deviceId, onClose, onViewInFacility }: Props) {
   const [detail, setDetail] = useState<DeviceDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
@@ -192,6 +194,15 @@ export default function DeviceDrawer({ deviceId, onClose }: Props) {
         <div className="px-5 py-4 border-t border-slate-700 space-y-2">
           {resetMsg && (
             <p className="text-xs text-slate-400">{resetMsg}</p>
+          )}
+          {onViewInFacility && deviceId && (
+            <button
+              onClick={() => onViewInFacility(deviceId)}
+              className="w-full py-2 text-sm font-semibold rounded transition-colors
+                bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+            >
+              View in 3D facility
+            </button>
           )}
           <button
             onClick={handleReset}

@@ -14,7 +14,7 @@ A closed-loop, AI-powered intrusion detection and autonomous response system for
 4. **Scores** every confirmed attack on 5 criteria (anomaly confidence, classification confidence, attack severity, device criticality, cost of a wrong isolation) using **TOPSIS**, a multi-criteria decision method, and maps the result to a graded response — log only, alert a human, throttle, or isolate — instead of a single blunt "isolate or not" threshold.
 5. **Enforces** the response against the device's Digital Twin via Ditto's REST API (rate-limit, lock, quarantine, or block), which the simulator itself respects (a blocked device stops transmitting).
 6. **Explains** every decision with async SHAP attribution (top-3 contributing features), non-blocking on the detection hot path.
-7. **Visualizes** everything live in a React dashboard: a 2D device grid, a 3D topology view of the whole device network, SHAP panels, Grafana time-series, and full simulator/detector control — no terminal required.
+7. **Visualizes** everything live in a React dashboard: a 2D device grid, a 3D topology view of the whole device network, a walkable 3D facility twin, SHAP panels, Grafana time-series, and full simulator/detector control — no terminal required.
 
 ---
 
@@ -65,6 +65,25 @@ A closed-loop, AI-powered intrusion detection and autonomous response system for
 
 ---
 
+## Digital Twin facility view
+
+The "Digital Twin" tab (`src/dashboard/frontend/src/components/FacilityTwin/`) is a walkable 3D industrial facility, built on the same real device data as the 2D grid and the 3D topology view, plus a network-topology overlay and a library of illustrative production equipment (tanks, motors, pumps, conveyors, boilers, etc.).
+
+**The honesty boundary is structural, not cosmetic.** There is no physical-plant data anywhere in this project — every one of the 40 devices' captured telemetry is network/log traffic (packet stats, TTL, MQTT message shape), never a physical sensor reading. So the facility view keeps two layers strictly separate, enforced by a "one writer per store slice" rule (`store/facilityStore.ts`), not just a visual convention:
+
+- **Real layer** — the 40 actual Ditto-backed devices, rendered as their real-world equivalents and driven by the same `useDevices()`/alert-socket data as every other tab. This is the real research contribution; it never shows a fabricated value.
+- **Simulated layer** — the heavy-industry equipment (motors, pumps, tanks, boilers…) has no basis in captured data. It's driven by a self-contained fault-simulation engine, structurally incapable of reading or writing real device state, and every panel showing it carries an explicit "SIMULATED — illustrative only, not real telemetry" badge. The in-canvas legend (top-right) documents this distinction, plus the network layer's real-vs-inferred link styling.
+
+**Real device identities.** The raw CIC IIoT 2025 DataSense CSVs carry a real 38-device `(device_name, device_mac)` roster (cameras, environmental sensors, network infra, smart plugs) that earlier stages of this pipeline discard in favor of a synthetic `sensor_device_NN` naming scheme. `scripts/build_device_roster.py` recovers it — sorted by MAC, zipped deterministically onto `sensor_device_01..38` — and writes `config/device_roster.json`, which `setup_ditto_things.py` and the dashboard API both read. `sensor_device_39/40` have no real-identity match in the dataset and are left as explicit "unidentified" placeholders rather than invented. Regenerate after any raw-data change:
+
+```bash
+python scripts/build_device_roster.py
+```
+
+Camera modes: Orbit (default), Walk (WASD + pointer-lock look), Fly (free 6DOF), and Focus (snaps to whatever real device is currently selected).
+
+---
+
 ## Tech stack
 
 | Layer | Technology |
@@ -78,7 +97,8 @@ A closed-loop, AI-powered intrusion detection and autonomous response system for
 | Explainability | SHAP (TreeExplainer + gain fallback) |
 | Dashboard backend | Flask 3 + Flask-SocketIO |
 | Dashboard frontend | React 18 + TypeScript + Vite + Tailwind CSS |
-| 3D visualization | Three.js via `@react-three/fiber` + `@react-three/drei` |
+| 3D visualization | Three.js via `@react-three/fiber` + `@react-three/drei`, `@react-three/postprocessing` (bloom) |
+| Facility twin state | Zustand |
 | Monitoring | Grafana |
 | Orchestration | Docker Compose |
 | Testing | pytest |
@@ -107,6 +127,7 @@ dt_security/
 ├── config/
 │   ├── settings.py            # all runtime constants
 │   ├── decision_config.yaml   # TOPSIS weights, severity/criticality maps, tiers
+│   ├── device_roster.json     # real device identities (see build_device_roster.py)
 │   └── docker/                # docker-compose.yml, Mosquitto, nginx, Grafana provisioning
 ├── data/                      # raw CSVs, processed arrays, feature schema
 ├── models/                    # trained LSTM-AE, XGBoost, scaler, label encoder
@@ -127,10 +148,13 @@ dt_security/
 │   ├── dashboard/
 │   │   ├── app.py, routes/, services/, repositories/   # Flask API
 │   │   └── frontend/              # React + TypeScript + Vite SPA
-│   │       └── src/components/Topology3D/  # 3D device topology view
+│   │       └── src/components/
+│   │           ├── Topology3D/    # 3D device topology view
+│   │           └── FacilityTwin/  # walkable 3D facility — real devices + illustrative equipment
 │   └── monitoring/metrics.py      # pipeline latency instrumentation
 ├── scripts/
 │   ├── setup_ditto_things.py      # provision the 40 Ditto Things
+│   ├── build_device_roster.py     # recover the 38 real device identities from raw CSVs
 │   ├── start_dashboard.py
 │   └── benchmark_latency.py
 ├── tests/                     # pytest suite (decision engine)

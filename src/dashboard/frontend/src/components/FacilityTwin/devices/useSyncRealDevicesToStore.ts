@@ -20,18 +20,31 @@ export function useSyncRealDevicesToStore(): void {
   const setRealDevices = useFacilityStore((s) => s._setRealDevices);
   const flashAlert = useFacilityStore((s) => s._flashAlert);
   const sweepExpiredFlashes = useFacilityStore((s) => s._sweepExpiredFlashes);
+  const setAlerts = useFacilityStore((s) => s._setAlerts);
+  const pushAlert = useFacilityStore((s) => s._pushAlert);
 
   useEffect(() => {
     setRealDevices(devices);
   }, [devices, setRealDevices]);
 
+  // Initial alert history load — same /api/alerts endpoint Topology3D.tsx
+  // uses, needed so deriveDisplayStatus's 30s "recently flagged" window is
+  // correct on first render, not just for alerts that arrive after mount.
+  useEffect(() => {
+    fetch("/api/alerts")
+      .then((r) => r.json())
+      .then((data) => setAlerts(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, [setAlerts]);
+
   useEffect(() => {
     const handler = (alert: Alert) => {
+      pushAlert(alert);
       flashAlert(alert.device_id, Date.now() + FLASH_DURATION_MS);
     };
     socket.on("alert", handler);
     return () => { socket.off("alert", handler); };
-  }, [flashAlert]);
+  }, [flashAlert, pushAlert]);
 
   useEffect(() => {
     const t = setInterval(() => sweepExpiredFlashes(Date.now()), SWEEP_INTERVAL_MS);
